@@ -1,0 +1,412 @@
+{
+  "schemaVersion": "1",
+  "name": "@nuxt-layers/reviews",
+  "version": "0.0.0",
+  "classification": "platform",
+  "status": "target-contract",
+  "provides": [
+    {
+      "capability": "Reviews",
+      "contractVersion": "1",
+      "interfaces": [
+        "review-submission",
+        "review-revision",
+        "rating-aggregate",
+        "review-publication",
+        "review-query",
+        "review-verification",
+        "review-reply",
+        "review-disputes",
+        "review-provider-sync",
+        "review-portability",
+        "review-report-source",
+        "review-discovery-source",
+        "review-rights",
+        "review-settings",
+        "review-events",
+        "review-tasks",
+        "review-health",
+        "review-errors",
+        "review-http",
+        "review-presentation",
+        "help-resources",
+        "internationalisation-resources",
+        "review-subject-port"
+      ]
+    }
+  ],
+  "requires": [
+    {
+      "capability": "IAMIntegration",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "caller-resolution",
+        "access-decision-port"
+      ],
+      "purpose": "Caller identity; Access decisions."
+    },
+    {
+      "capability": "Configuration",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "setting-declaration",
+        "effective-settings"
+      ],
+      "purpose": "Setting registration; Effective settings."
+    },
+    {
+      "capability": "Clock",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "current-time"
+      ],
+      "purpose": "Authoritative time."
+    },
+    {
+      "capability": "UUIDGenerator",
+      "contractVersion": "1",
+      "optional": false,
+      "interfaces": [
+        "generate-uuid",
+        "validate-uuid"
+      ],
+      "purpose": "Owned identifiers; Identifier validation."
+    },
+    {
+      "capability": "Authentication",
+      "contractVersion": "^1",
+      "optional": true,
+      "interfaces": [
+        "guest-authentication"
+      ],
+      "purpose": "Invited-guest mode."
+    },
+    {
+      "capability": "ErrorNormalisation",
+      "contractVersion": "^0.1.0",
+      "optional": false,
+      "interfaces": [
+        "normalise-error"
+      ],
+      "purpose": "Source error projection."
+    },
+    {
+      "capability": "ContentSecurity",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "assessment-request",
+        "assessment-query",
+        "eligibility"
+      ],
+      "purpose": "Screening before publication; Qualified screening result; Admission and exposure eligibility."
+    },
+    {
+      "capability": "Audit",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "evidence-intake"
+      ],
+      "purpose": "Accountable evidence."
+    },
+    {
+      "capability": "Logging",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "diagnostic-intake"
+      ],
+      "purpose": "Diagnostics."
+    },
+    {
+      "capability": "Product",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "product-query"
+      ],
+      "purpose": "Selected product subject."
+    },
+    {
+      "capability": "Marketplace",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "marketplace-account",
+        "listing-decision"
+      ],
+      "purpose": "Selected marketplace subject; Selected listing subject."
+    },
+    {
+      "capability": "Publisher",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "publication-query"
+      ],
+      "purpose": "Selected publisher subject."
+    },
+    {
+      "capability": "Order",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "order-review-eligibility"
+      ],
+      "purpose": "Purchase/receipt-code mode."
+    },
+    {
+      "capability": "Booking",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "booking-entitlement"
+      ],
+      "purpose": "Booking/receipt-code mode."
+    },
+    {
+      "capability": "Verification",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "qualified-finding"
+      ],
+      "purpose": "Independent evidence."
+    },
+    {
+      "capability": "Privacy",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "disclosure-constraint",
+        "retention-coordination"
+      ],
+      "purpose": "Disclosure constraints; Retention coordination."
+    },
+    {
+      "capability": "LegalCompliance",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "qualified-constraint",
+        "hold-instruction"
+      ],
+      "purpose": "Legal constraints; Qualified hold."
+    },
+    {
+      "capability": "Policy",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "policy-evaluation"
+      ],
+      "purpose": "Governed policy evaluation."
+    },
+    {
+      "capability": "Workflow",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "procedure-requirement-evidence",
+        "approval-outcome"
+      ],
+      "purpose": "Required procedure mode; Qualified required procedure outcome."
+    },
+    {
+      "capability": "Moderation",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "case-intake",
+        "moderation-decision"
+      ],
+      "purpose": "Contested case referral; Qualified case decision."
+    },
+    {
+      "capability": "Integrations",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "provider-operation",
+        "synchronisation"
+      ],
+      "purpose": "External provider operation; External reconciliation."
+    },
+    {
+      "capability": "MessageQueue",
+      "contractVersion": "^1",
+      "optional": true,
+      "interfaces": [
+        "message-handoff"
+      ],
+      "purpose": "Event delivery."
+    },
+    {
+      "capability": "Scheduler",
+      "contractVersion": "^1",
+      "optional": true,
+      "interfaces": [
+        "schedule-registration",
+        "occurrence-dispatch"
+      ],
+      "purpose": "Work scheduling; Due work dispatch."
+    },
+    {
+      "capability": "Caching",
+      "contractVersion": "^1",
+      "optional": true,
+      "interfaces": [
+        "cache-read",
+        "cache-write",
+        "cache-invalidation"
+      ],
+      "purpose": "Public aggregate acceleration; Public aggregate acceleration; Public aggregate acceleration."
+    },
+    {
+      "capability": "UI",
+      "contractVersion": null,
+      "contractStatus": "unpublished",
+      "optional": true,
+      "interfaces": [
+        "component-library",
+        "interaction-primitives"
+      ],
+      "purpose": "Selected GUI; Selected GUI."
+    },
+    {
+      "capability": "SemanticPresentationTheme",
+      "contractVersion": "^1",
+      "optional": true,
+      "interfaces": [
+        "effective-theme"
+      ],
+      "purpose": "Selected GUI."
+    }
+  ],
+  "publicExports": [
+    ".",
+    "./contracts",
+    "./nuxt",
+    "./testing"
+  ],
+  "ports": [
+    {
+      "port": "pool",
+      "optional": false,
+      "purpose": "Reviews-owned PostgreSQL schema."
+    },
+    {
+      "port": "iam",
+      "optional": false,
+      "purpose": "Trusted caller and access decisions."
+    },
+    {
+      "port": "workload",
+      "optional": false,
+      "purpose": "Trusted service context for background work."
+    },
+    {
+      "port": "configuration",
+      "optional": false,
+      "purpose": "Effective settings."
+    },
+    {
+      "port": "clock",
+      "optional": false,
+      "purpose": "Trusted time and assurance."
+    },
+    {
+      "port": "contentSecurity",
+      "optional": false,
+      "purpose": "Text screening and eligibility."
+    },
+    {
+      "port": "audit",
+      "optional": false,
+      "purpose": "Accountable evidence intake."
+    },
+    {
+      "port": "logging",
+      "optional": false,
+      "purpose": "Diagnostics."
+    },
+    {
+      "port": "privacy",
+      "optional": false,
+      "purpose": "Disclosure and retention constraints."
+    },
+    {
+      "port": "legal",
+      "optional": false,
+      "purpose": "Qualified constraints and holds."
+    },
+    {
+      "port": "policy",
+      "optional": false,
+      "purpose": "Governed rule evaluation."
+    },
+    {
+      "port": "subjects",
+      "optional": false,
+      "purpose": "At least one accountable subject source."
+    },
+    {
+      "port": "experiences",
+      "optional": true,
+      "purpose": "Experience evidence and invitation qualification."
+    },
+    {
+      "port": "workflow",
+      "optional": true,
+      "purpose": "Required procedure evidence."
+    },
+    {
+      "port": "moderation",
+      "optional": true,
+      "purpose": "Contested case referral and decisions."
+    },
+    {
+      "port": "verification",
+      "optional": true,
+      "purpose": "Supplementary independent findings."
+    },
+    {
+      "port": "provider",
+      "optional": true,
+      "purpose": "External review provider operations."
+    },
+    {
+      "port": "guest",
+      "optional": true,
+      "purpose": "Invited-guest sessions."
+    },
+    {
+      "port": "authorNames",
+      "optional": true,
+      "purpose": "Consented display names."
+    },
+    {
+      "port": "messageQueue",
+      "optional": true,
+      "purpose": "Event delivery."
+    },
+    {
+      "port": "cache",
+      "optional": true,
+      "purpose": "Public aggregate acceleration."
+    }
+  ]
+}
