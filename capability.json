@@ -95,8 +95,7 @@
     },
     {
       "capability": "ContentSecurity",
-      "contractVersion": null,
-      "contractStatus": "unpublished",
+      "contractVersion": "^1",
       "optional": false,
       "interfaces": [
         "assessment-request",

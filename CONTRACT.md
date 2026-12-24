@@ -64,6 +64,7 @@ export interface ReviewsRuntime<E> {
   readonly service: ReviewsService<E>
   readonly permissions: readonly PermissionDefinition[]
   readonly tasks: readonly ReviewsTask[]
+  readonly inspection: { registration: SourceRegistration; port: SourceInspectionPort }  // for Content Security
   initialise(): Promise<Result<Health>>   // validate, migrate check, reconcile, then accept work
   relay(limit?: number): Promise<Result<RelayReport>>   // 1–100, default 100
   shutdown(deadline: Instant): Promise<void>            // stop intake, drain, release leases
@@ -111,7 +112,8 @@ export interface ReviewsBindings<E> {
   workload: () => Promise<E>         // trusted Reviews service event for background work
   configuration: ConfigurationPort
   clock: ClockPort & { readAssurance(): Promise<TimeAssurance> }
-  contentSecurity: AssessmentPort
+  contentSecurity: () => ContentSecurityBinding<E>   // resolved by initialise
+  inspectionSource: { installationId: Id; authorityRef: Ref; materialFormat: Code }
   audit: AuditIntakePort<E>
   logging: LoggingPort
   privacy: PrivacyPort<E>
@@ -143,7 +145,8 @@ Each port is the named subset of the provider's public interface, with its own t
 | Port | Definition | Behaviour when unavailable |
 |---|---|---|
 | `AccessPort<E>` | IAM Integration `ScopedIAM<E>`: `resolveScopedCaller(event)`, `decideScoped(event, input)`, using the caller, decision input and decision types that contract publishes | Every protected operation refuses; unavailable is never treated as unauthenticated |
-| `ConfigurationPort` | Configuration `resolveScopeEffective(caller, { context, keys, atomicRequired: true })` | Affected operations refuse; no silent default replaces a configured value |
+| `ConfigurationPort` | Configuration's `resolveScopeEffective` server function, passed in by the host with a trusted service subject | Affected operations refuse; no silent default replaces a configured value |
+| `ContentSecurityBinding<E>` | Content Security `requestAssessment`, `getAssessment`, `getEligibility`, `listInvalidations` and source notices; see *Content screening* | Nothing new is admitted or published |
 | `AuditIntakePort<E>` | Audit `submit(event, assertion)` | Ordinary evidence stays pending and is retried; critical actions are held |
 | `LoggingPort` | Logging `submit`, `submitDurable` | Committed work stands; a local health counter records the gap |
 | `PrivacyPort<E>` | Privacy `resolveDisclosure`, `resolveRetention` | Affected disclosure or disposal refuses |
@@ -153,9 +156,28 @@ Each port is the named subset of the provider's public interface, with its own t
 
 ```ts
 import type { ScopedIAM, ScopedIAMPermission } from '@nuxt-layers/iam-integration'
+import type { ConfigurationSubject, ScopeContext, ScopeEffectiveAnswer } from '@nuxt-layers/configuration/contracts'
+import type { Code, Ref, ContentSecurityService, SourceRegistration, SourceInspectionPort,
+  SourceNotice } from '@nuxt-layers/content-security/contracts'
+import type { Cooperation } from '@nuxt-layers/content-security/core'
+import type { Audit } from '@nuxt-layers/audit'
+import type { LoggingService } from '@nuxt-layers/logging'
+import type { PrivacyService } from '@nuxt-layers/privacy'
+import type { LegalCompliance } from '@nuxt-layers/legal-compliance'
+import type { PolicyService } from '@nuxt-layers/policy'
+import type { MqService } from '@nuxt-layers/message-queue/server'
+
 export type PermissionDefinition = ScopedIAMPermission
 export type AccessPort<E> = ScopedIAM<E>
-export type ConfigurationPort = Pick<typeof import('@nuxt-layers/configuration'), 'resolveScopeEffective'>
+export interface ConfigurationPort {
+  subject(): Promise<ConfigurationSubject>            // the Reviews service identity
+  resolveScopeEffective(caller: ConfigurationSubject, input: { context: ScopeContext;
+    keys: readonly string[]; atomicRequired: true }): Promise<ScopeEffectiveAnswer>
+}
+export interface ContentSecurityBinding<E> {
+  service: Pick<ContentSecurityService<E>, 'requestAssessment' | 'getAssessment' | 'getEligibility' | 'listInvalidations'>
+  cooperation: Cooperation<E>                         // acceptNotice(context, SourceNotice)
+}
 export type AuditIntakePort<E> = Pick<Audit<E>, 'submit'>                          // Audit
 export type LoggingPort = Pick<LoggingService, 'submit' | 'submitDurable'>         // Logging
 export type PrivacyPort<E> = Pick<PrivacyService<E>, 'resolveDisclosure' | 'resolveRetention'>
@@ -164,7 +186,18 @@ export type PolicyPort<E> = Pick<PolicyService<E>, 'registerDefinitions' | 'eval
 export type MessageQueuePort = Pick<MqService<unknown>, 'handoff'>                       // Message Queue
 ```
 
-`Audit`, `LoggingService`, `PrivacyService`, `LegalCompliance`, `PolicyService` and `MqService` name the types those owners publish; where an owner's published export is named differently, Reviews maps it without changing the operation signatures.
+The imported names are those in each owner's published target contract. No provider package has a release yet, so an implementation confirms each export against the revision its lockfile resolves and keeps the operation signatures.
+
+### Content screening
+
+Reviews is a Content Security source. The host composes Reviews first (which performs no input or output), passes `runtime.inspection` into Content Security's `inspection` list, then calls `initialise`. The Reviews service identity needs Content Security's `assess` and `read` permissions.
+
+- **Registration:** `owner: 'reviews'`, installation partition from `inspectionSource`, resource types `review-revision` and `reply-revision`, one material format: the code Content Security's effective coverage declares for UTF-8 plain text. Without that coverage, submission refuses.
+- **Material:** every user-authored string that can be published, as parts `title`, `body` and `disclosure` (the incentive or conflict description), in that order, absent ones omitted. `revision` is the content revision number as text; the SHA-256 digest and byte count cover the parts' UTF-8 bytes concatenated in order; each part carries its own. A rating with no text is still assessed, as empty material.
+- **Access:** requests use a `reference` grant. `open` returns only the exact quarantined or current revision for the bound recipient, purpose, digest and deadline; `release` confirms that the temporary access ended.
+- **Stages:** `admission` before a revision is stored as ordinary data; `exposure` at publication and again at disclosure when the qualification has expired. Audience is `public` for a public subject, otherwise `restricted`.
+- **Result:** `clean` only when `getEligibility` answers `outcome: 'satisfied'`, `complete`, `validity: 'current'`, no `indicator` and unexpired, for the exact material. An indicator from the `malware`, `active-content`, `link-threat` or `text-threat` check is `unsafe`; any other indicator is `flagged`; everything else is `unknown`.
+- **Change:** Reviews sends `material-changed`, `material-deleted` or `permission-revoked` notices with a gap-free sequence per partition, reads `listInvalidations` in due work, and restricts a published item whose evidence is revoked, stale or superseded.
 
 Reviews calls `decideScoped` with `permission` from *Permissions* and a resource `{ owner: 'reviews', type: 'reviews', id, scope }` whose declared facts are `recordKind`, `authorPrincipalId`, `subjectKind` and `representedByCaller`. `deny`, `step-up` and `unavailable` are refusals.
 
@@ -201,18 +234,6 @@ export interface QualifiedInvitation {
   recipient: { kind: 'principal'; principalId: Id } | { kind: 'guest'; deliveryTarget: string }
   expiresAt: Instant; sourceSequence: number; revoked: boolean; evidenceRef: string
 }
-
-export interface AssessmentPort {   // Content Security
-  requestAssessment(c: SourceRequest, material: TextMaterial): Promise<SourceReply<{ assessmentRef: string }>>
-  getAssessment(c: SourceRequest, input: { assessmentRef: string }): Promise<SourceReply<AssessmentResult>>
-  getEligibility(c: SourceRequest, input: { material: MaterialRef; stage: 'admission' | 'publication' | 'disclosure';
-    assessmentRef?: string }): Promise<SourceReply<{ eligibility: 'eligible' | 'ineligible' | 'unknown'; decisionRef: string }>>
-}
-export interface MaterialRef { owner: 'reviews'; type: 'review-revision' | 'reply-revision'; id: Id; revision: string
-  sha256: string; size: number; contentType: 'text/plain; charset=utf-8' }
-export interface TextMaterial extends MaterialRef { locale: string; parts: readonly { key: 'title' | 'body'; text: string }[] }
-export interface AssessmentResult { material: MaterialRef; outcome: 'clean' | 'flagged' | 'unsafe' | 'unknown'
-  policyRevision: string; omittedChecks: readonly string[] }
 
 export interface WorkflowPort<E> {
   requestApproval(c: E, input: { binding: ProcedureSourceBinding; requirementRef: string; operationKey: Id }):
@@ -347,7 +368,7 @@ export interface ReviewsService<E> {
   submitReview(e: E, c: Command & { subject: SubjectRef; claimRef?: Id; experienceRef?: ExperienceRef; content: ReviewContent }): Promise<Result<Receipt>>
   editReview(e: E, c: Change & { reviewId: Id; content: ReviewContent; resubmit?: true }): Promise<Result<Receipt>>
   withdrawReview(e: E, c: Change & { reviewId: Id; reason: string }): Promise<Result<Receipt>>
-  screenReview(e: E, c: Command & { target: MaterialRef; assessmentRef: string }): Promise<Result<Receipt>>
+  screenReview(e: E, c: Command & { target: MaterialRef; assessmentId: string }): Promise<Result<Receipt>>
   requestReviewVisibilityChange(e: E, c: Change & { reviewId: Id; revision: Revision; reason: string;
     action: 'publish' | 'withhold' | 'reject' | 'suspend' | 'restore'; caseRef?: string }): Promise<Result<Receipt>>
   reassessVerification(e: E, c: Command & { reviewId: Id; sourceHint?: ExperienceRef }): Promise<Result<Receipt>>
@@ -386,6 +407,7 @@ export interface ReviewsService<E> {
   getReviewHealth(e: E, q: Record<string, never>): Promise<Result<Health>>
 }
 
+export interface MaterialRef { type: 'review-revision' | 'reply-revision'; id: Id; revision: Revision; sha256: string; size: number }
 export interface Eligibility { eligible: boolean; reasons: readonly string[]; profile?: RatingProfile
   submitBy?: Instant; policyRevision: string; existingReviewId?: Id; guestRequired?: boolean }
 export interface HistoryEntry { revision: Revision; state: RevisionState; at: Instant; reason?: string; content?: ReviewContent }
@@ -502,11 +524,11 @@ Status codes: 200 query or committed; 201 created; 202 durable pending with rece
 
 **Eligibility and claims.** A subject must resolve through its registered source before any submission or disclosure. Only an identified person or a guest with an established restricted session may submit. `redeemReviewInvitation` qualifies the token with its issuer, checks the recipient binding against the caller, then atomically consumes the local claim and reserves the experience; an uncertain qualification leaves it unconsumed. Only the token's keyed digest and an opaque entitlement reference are stored. A repeated request returns the same receipt; a competing claim cannot succeed. Redemption proves entitlement, not a completed experience or identity. Failures return `reviews.invalid_claim` without saying why. Claim states are `reserved`, `redeemed`, `expired`, `revoked` and `unknown`.
 
-**Invited guests.** `requestGuestReviewAccess` qualifies the token without consuming it, then passes the eligibility facts and the issuer's delivery target to Authentication `issueGuestChallenge`. The target is never stored or logged. It always answers `{ accepted: true }` for a well-formed request, revealing nothing. The guest completes Authentication's challenge, then redeems and submits. Reviews checks its own claim on every guest operation; a guest session alone grants nothing. When a claim lapses, Reviews records the withdrawal in the same commit and repeats `revokeGuestGrant` until acknowledged. `permittedOperations` is a subset of `reviews:redeem`, `reviews:submit`, `reviews:edit`, `reviews:withdraw` and `reviews:view`.
+**Invited guests.** `requestGuestReviewAccess` qualifies the token without consuming it, then passes the eligibility facts and the issuer's delivery target to Authentication `issueGuestChallenge`. `source` and `purpose` are `reviews` and `review`; `resourceRef` is the Reviews-owned claim identifier, allocated once per token digest, and is the resource of every later guest access decision. The target is never stored or logged. It always answers `{ accepted: true }` for a well-formed request, revealing nothing. The guest completes Authentication's challenge, then redeems and submits. Reviews checks its own claim on every guest operation; a guest session alone grants nothing. When a claim lapses, Reviews records the withdrawal in the same commit and repeats `revokeGuestGrant` until acknowledged. `permittedOperations` is a subset of `reviews:redeem`, `reviews:submit`, `reviews:edit`, `reviews:withdraw` and `reviews:view`.
 
 **Submission and editing.** Validation precedes storage: eligibility, subject, experience within the window, claim, disclosure and existing review identity. One native review exists per subject, author and experience, and per source entitlement even across principals. Without an experience identifier, one active unverified review per author and subject. A rejected submission is not stored. An accepted one is an isolated quarantined revision with state `pending` and a committed receipt; it is never previewed or published before qualified admission. An edit creates a new candidate; the published revision stays visible unless restricted, unsafe or withdrawn. A withdrawn review is resubmitted with `resubmit: true` and fresh eligibility; an erased one never returns.
 
-**Screening.** Content Security eligibility for the exact revision, digest, stage and policy is required before ordinary storage, publication and, when the qualification has expired, disclosure. `flagged`, incomplete, stale or `unknown` never admits. `clean` permits a publication decision but grants no authority. A published item that loses its qualification is restricted until reassessed.
+**Screening.** Content Security eligibility for the exact revision, digest, stage and policy is required before ordinary storage, publication and, when the qualification has expired, disclosure (see *Content screening*). `screenReview` records a service's verified assessment by identifier. `flagged`, `unsafe` or `unknown` never admits. `clean` permits a publication decision but grants no authority. A published item that loses its qualification is restricted until reassessed.
 
 **Visibility.** Publication is an independent decision on the exact screened revision, never based on sentiment. A caller cannot decide their own review or one about a subject they represent. Where Policy requires a procedure, `caseRef` must hold current approved proof bound to the action, revision and actor, otherwise `reviews.procedure_required`. Withdrawal by the author removes the review, reply and aggregate contribution at once and retains bounded history.
 
@@ -626,7 +648,7 @@ Title 120, body 4000, reply 2000, note 500 and incentive description 500 charact
 
 | Permission | Risk, effect | Holder | Authority |
 |---|---|---|---|
-| reviews:view | low, view | author, explicit reader | own or granted records and receipts |
+| reviews:view | low, view | author (including guest), explicit reader | own or granted records and receipts |
 | reviews:submit | medium, change | person, guest | eligibility and submission |
 | reviews:redeem | medium, change | person, guest | bound recipient |
 | reviews:edit | medium, change | person, guest | own review only |
@@ -658,7 +680,7 @@ Title 120, body 4000, reply 2000, note 500 and incentive description 500 charact
 | reviews:worker | medium, change | service | bounded due work; each item re-authorised |
 | reviews:health | medium, view | operator | redacted health |
 
-Public reads of source-approved published projections need no grant. Both the source's authority and an IAM decision are required for protected work. Nothing hidden can be inferred from counts, search, timing, export, cursors or errors.
+`submit`, `redeem`, `edit`, `withdraw` and `view` are declared `guestEligible`; no other permission is, and none is `publicEligible`, delegable or owner-delegable. A guest decision uses the guest caller assertion IAM Integration resolves from Authentication: its eligibility reference, resource and permissions MUST match the Reviews claim, and the permission must be listed. Public reads of source-approved published projections need no grant. Both the source's authority and an IAM decision are required for protected work. Nothing hidden can be inferred from counts, search, timing, export, cursors or errors.
 
 ## Screens
 
@@ -748,13 +770,13 @@ These limit integrated activation, not independent implementation. No provider i
 | Product, Marketplace, Publisher | Subject facts and representation matching `SubjectSource` |
 | Order | Publish invitation issue, revoke and qualify, and fulfilment and reversal evidence matching `ExperienceSource` |
 | Booking | Publish invitation qualification; only entitlement and outcome evidence are published, so booking codes are unavailable |
-| Content Security | Publish text assessment request and query with admission, publication and disclosure stages matching `AssessmentPort` |
-| Authentication, Authorisation, IAM Integration | Guest decisions for `reviews` permissions, and how an issuer's recipient reference becomes a delivery target |
+| Content Security | Declare the material format code for UTF-8 plain text in its coverage |
+| Authentication, Authorisation, IAM Integration | Accept the `reviews` guest source, eligibility and claim resource described above (ADR-0023); the published interfaces exist, their combined behaviour is unproven |
 | Profile, IAM | Display-name resolution usable for anonymous readers; until then pseudonyms only |
-| Moderation | Source registration, referral intake and decision query matching `ModerationPort` |
-| Workflow | A Reviews source binding for approval request and outcome |
-| Verification | A qualified finding query matching `VerificationPort` |
-| Integrations | A review provider operation facet matching `ProviderPort` |
+| Moderation | A Reviews binding (only a Comments Engine binding is published): source registration, referral intake and decision query matching `ModerationPort` |
+| Workflow | A Reviews source binding for approval request and outcome; published facets are bound to other sources |
+| Verification | A qualified finding query matching `VerificationPort`; only a Comments Engine binding is published |
+| Integrations | A review operation over its published provider-operation facet, matching `ProviderPort` |
 | Caching | Mapping of its published interface to `CachePort` |
 
 ## Acceptance
