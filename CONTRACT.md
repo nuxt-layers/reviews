@@ -65,6 +65,7 @@ export interface ReviewsRuntime<E> {
   readonly permissions: readonly PermissionDefinition[]
   readonly tasks: readonly ReviewsTask[]
   readonly inspection: { registration: SourceRegistration; port: SourceInspectionPort }  // for Content Security
+  acceptScreeningEvent(event: ContentSecurityEvent): Promise<Result<{ outcome: 'accepted' | 'duplicate' }>>
   initialise(): Promise<Result<Health>>   // validate, migrate check, reconcile, then accept work
   relay(limit?: number): Promise<Result<RelayReport>>   // 1–100, default 100
   shutdown(deadline: Instant): Promise<void>            // stop intake, drain, release leases
@@ -158,7 +159,7 @@ Each port is the named subset of the provider's public interface, with its own t
 import type { ScopedIAM, ScopedIAMPermission } from '@nuxt-layers/iam-integration'
 import type { ConfigurationSubject, ScopeContext, ScopeEffectiveAnswer } from '@nuxt-layers/configuration/contracts'
 import type { Code, Ref, ContentSecurityService, SourceRegistration, SourceInspectionPort,
-  SourceNotice } from '@nuxt-layers/content-security/contracts'
+  SourceNotice, ContentSecurityEvent } from '@nuxt-layers/content-security/contracts'
 import type { Cooperation } from '@nuxt-layers/content-security/core'
 import type { Audit } from '@nuxt-layers/audit'
 import type { LoggingService } from '@nuxt-layers/logging'
@@ -197,7 +198,7 @@ Reviews is a Content Security source. The host composes Reviews first (which per
 - **Access:** requests use a `reference` grant. `open` returns only the exact quarantined or current revision for the bound recipient, purpose, digest and deadline; `release` confirms that the temporary access ended.
 - **Stages:** `admission` before a revision is stored as ordinary data; `exposure` at publication and again at disclosure when the qualification has expired. Audience is `public` for a public subject, otherwise `restricted`.
 - **Result:** `clean` only when `getEligibility` answers `outcome: 'satisfied'`, `complete`, `validity: 'current'`, no `indicator` and unexpired, for the exact material. An indicator from the `malware`, `active-content`, `link-threat` or `text-threat` check is `unsafe`; any other indicator is `flagged`; everything else is `unknown`.
-- **Change:** Reviews sends `material-changed`, `material-deleted` or `permission-revoked` notices with a gap-free sequence per partition, reads `listInvalidations` in due work, and restricts a published item whose evidence is revoked, stale or superseded.
+- **Change:** Reviews sends `material-changed`, `material-deleted` or `permission-revoked` notices with a gap-free sequence per partition, reads `listInvalidations` in due work, and restricts a published item whose evidence is revoked, stale or superseded. Content Security events delivered to `acceptScreeningEvent` are deduplicated by event identifier and only prompt an earlier re-read; they never establish clearance, and a lost event is recovered through `listInvalidations`.
 
 Reviews calls `decideScoped` with `permission` from *Permissions* and a resource `{ owner: 'reviews', type: 'reviews', id, scope }` whose declared facts are `recordKind`, `authorPrincipalId`, `subjectKind` and `representedByCaller`. `deny`, `step-up` and `unavailable` are refusals.
 
