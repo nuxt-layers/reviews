@@ -159,12 +159,12 @@ export type ConfigurationPort = Pick<typeof import('@nuxt-layers/configuration')
 export type AuditIntakePort<E> = Pick<Audit<E>, 'submit'>                          // Audit
 export type LoggingPort = Pick<LoggingService, 'submit' | 'submitDurable'>         // Logging
 export type PrivacyPort<E> = Pick<PrivacyService<E>, 'resolveDisclosure' | 'resolveRetention'>
-export type LegalConstraintPort<E> = { getQualifiedConstraints: LegalComplianceFacet<E>['getQualifiedConstraints'] }
+export type LegalConstraintPort<E> = Pick<LegalCompliance<E>, 'getQualifiedConstraints'>
 export type PolicyPort<E> = Pick<PolicyService<E>, 'registerDefinitions' | 'evaluatePolicy' | 'qualifyEvaluation'>
-export type MessageQueuePort = Pick<MessageQueue, 'handoff'>                       // Message Queue
+export type MessageQueuePort = Pick<MqService<unknown>, 'handoff'>                       // Message Queue
 ```
 
-`Audit`, `LoggingService`, `PrivacyService`, `LegalComplianceFacet`, `PolicyService` and `MessageQueue` name the types those owners publish; where an owner's published export is named differently, Reviews maps it without changing the operation signatures.
+`Audit`, `LoggingService`, `PrivacyService`, `LegalCompliance`, `PolicyService` and `MqService` name the types those owners publish; where an owner's published export is named differently, Reviews maps it without changing the operation signatures.
 
 Reviews calls `decideScoped` with `permission` from *Permissions* and a resource `{ owner: 'reviews', type: 'reviews', id, scope }` whose declared facts are `recordKind`, `authorPrincipalId`, `subjectKind` and `representedByCaller`. `deny`, `step-up` and `unavailable` are refusals.
 
