@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "artefact": "reviews",
+  "requirements": [
+    {
+      "id": "owned-database",
+      "kind": "database",
+      "port": "pool",
+      "contract": "CONTRACT.md",
+      "compatibility": "pg-compatible PostgreSQL 18; owner-scoped migration and runtime roles, row and tenant isolation, durable transactions and logical and point-in-time recovery; DB-01; no search extension.",
+      "optional": false,
+      "failureBehavior": "Refuse affected operations; report uncertain where a commit was possible; keep disclosure closed until checkpoints, holds, tombstones and aggregates are reconciled after recovery."
+    },
+    {
+      "id": "trusted-time",
+      "kind": "host-control",
+      "port": "clock.readAssurance",
+      "contract": "CONTRACT.md",
+      "compatibility": "Current qualified UTC assurance supplied through Clock and the host; UTC-01 and APP-03. No unqualified system or browser fallback.",
+      "optional": false,
+      "failureBehavior": "Refuse time-dependent changes and proof disclosure with time unavailable; keep existing publications and restrictions unchanged."
+    },
+    {
+      "id": "backup-custody",
+      "kind": "host-control",
+      "port": "pool",
+      "contract": "CONTRACT.md",
+      "compatibility": "Protected backup custody and coordinated restart and recovery of the Reviews schema to a recovery point of at most 24 hours and recovery time of at most 4 hours; APP-02 and APP-04.",
+      "optional": false,
+      "failureBehavior": "Do not treat the installation as operationally accepted; after loss, keep disclosure closed until reconciled and report the actual checkpoint and uncertainty."
+    }
+  ]
+}
