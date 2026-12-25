@@ -768,7 +768,7 @@ These limit integrated activation, not independent implementation. No provider i
 
 | Owner | Needed |
 |---|---|
-| Product, Marketplace, Publisher | Subject facts and representation matching `SubjectSource` |
+| Marketplace, Publisher | Subject facts and representation matching `SubjectSource` |
 | Order | Publish invitation issue, revoke and qualify, and fulfilment and reversal evidence matching `ExperienceSource` |
 | Booking | Publish invitation qualification; only entitlement and outcome evidence are published, so booking codes are unavailable |
 | Content Security | Declare the material format code for UTF-8 plain text in its coverage |
@@ -779,6 +779,8 @@ These limit integrated activation, not independent implementation. No provider i
 | Verification | A qualified finding query matching `VerificationPort`; only a Comments Engine binding is published |
 | Integrations | A review operation over its published provider-operation facet, matching `ProviderPort` |
 | Caching | Mapping of its published interface to `CachePort` |
+
+A host adapts Product (compatibility 1) to `SubjectSource` with `getItem`: `visibility` is `public` for an item readable without sign-in, `retired` for a retired item and otherwise `restricted`; `owningGroupId` is the item's owning group; the label is its name; `experienceKinds` is `service` for services and otherwise `purchase` and `use`; a principal represents the item when permitted `product.items:edit` in that group.
 
 ## Acceptance
 
