@@ -124,8 +124,7 @@
     },
     {
       "capability": "Product",
-      "contractVersion": null,
-      "contractStatus": "unpublished",
+      "contractVersion": "^1",
       "optional": true,
       "interfaces": [
         "product-query"

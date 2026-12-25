@@ -1,5 +1,10 @@
 # Changelog
 
+## 25 December 2026
+
+- Require the published Product contract, compatibility 1, and state how it supplies product subjects.
+- Document the target only; nothing is implemented or released.
+
 ## 24 December 2026
 
 - Established the Reviews target public contract, capability and infrastructure declarations and planned development toolchain.
